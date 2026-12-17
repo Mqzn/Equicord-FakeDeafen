@@ -4,94 +4,85 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { definePluginSettings } from "@api/Settings";
 import { UserAreaButton, UserAreaRenderProps } from "@api/UserArea";
-import definePlugin, { OptionType } from "@utils/types";
-import { MediaEngineStore, useStateFromStores } from "@webpack/common";
+import definePlugin from "@utils/types";
+import { MediaEngineStore, SelectedChannelStore, showToast, useStateFromStores } from "@webpack/common";
 
-let enabled = false;
+type Mode = "mute" | "deafen";
 
-// Discord recomputes the voice state it reports on every MediaEngineStore change,
-// and sends it if it differs. This also rerenders the button.
-const refresh = () => MediaEngineStore.emitChange();
+let mode: Mode | null = null;
 
-const settings = definePluginSettings({
-    fakeMute: {
-        type: OptionType.BOOLEAN,
-        default: true,
-        description: "Appear muted to others while fake deafen is on.",
-        onChange: refresh
-    },
-    fakeDeafen: {
-        type: OptionType.BOOLEAN,
-        default: true,
-        description: "Appear deafened to others while fake deafen is on.",
-        onChange: refresh
-    },
-    showButton: {
-        type: OptionType.BOOLEAN,
-        default: true,
-        description: "Show the fake deafen button next to your mic and deafen buttons."
-    },
-    enableKeybind: {
-        type: OptionType.BOOLEAN,
-        default: true,
-        description: "Toggle fake deafen with Ctrl+Shift+Q while Discord is focused."
-    }
-});
+function setMode(newMode: Mode | null) {
+    if (mode === newMode) return;
+    mode = newMode;
+    // Discord recomputes the voice state it reports on every MediaEngineStore change,
+    // and sends it if it differs. This also rerenders our button.
+    MediaEngineStore.emitChange();
+}
 
-function toggle() {
-    enabled = !enabled;
-    refresh();
+function toggle(target: Mode) {
+    if (mode === target) return setMode(null);
+    if (!SelectedChannelStore.getVoiceChannelId())
+        return showToast({ text: "Join a voice channel first" });
+
+    setMode(target);
+}
+
+function onVoiceChannelChange() {
+    // Don't carry a fake mute into the next call, where you may forget your mic is live
+    if (mode && !SelectedChannelStore.getVoiceChannelId()) setMode(null);
 }
 
 function onKeyDown(e: KeyboardEvent) {
-    if (!settings.store.enableKeybind || e.repeat || !e.ctrlKey || !e.shiftKey || e.altKey || e.code !== "KeyQ") return;
+    // AltGr reports itself as Ctrl+Alt on Windows, so typing with it must not trigger the hotkeys
+    if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || e.repeat || e.getModifierState("AltGraph")) return;
+
+    if (e.code === "KeyM") toggle("mute");
+    else if (e.code === "KeyD") toggle("deafen");
+    else return;
 
     e.preventDefault();
-    toggle();
 }
 
 function Icon({ className }: { className?: string; }) {
     return (
-        <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill={enabled ? "var(--status-danger)" : "currentColor"}>
-            <path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9Z" />
-            <text x="12" y="17" textAnchor="middle" fontSize="11" fontWeight="bold">?</text>
+        <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill={mode ? "var(--status-danger)" : "currentColor"}>
+            {mode === "deafen"
+                ? <path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9Z" />
+                : <path d="M12 2a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V6a4 4 0 0 0-4-4Zm-7 9a1 1 0 0 1 2 0 5 5 0 0 0 10 0 1 1 0 1 1 2 0 7 7 0 0 1-6 6.93V20h2a1 1 0 1 1 0 2H9a1 1 0 1 1 0-2h2v-2.07A7 7 0 0 1 5 11Z" />
+            }
+            <text x="24" y="9" textAnchor="end" fontSize="11" fontWeight="bold">?</text>
         </svg>
     );
 }
 
-function FakeDeafenButton({ nameplate, iconForeground, hideTooltips }: UserAreaRenderProps) {
-    const { showButton } = settings.use(["showButton"]);
-    const active = useStateFromStores([MediaEngineStore], () => enabled);
-
-    if (!showButton) return null;
+function FakeMuteDeafenButton({ nameplate, iconForeground, hideTooltips }: UserAreaRenderProps) {
+    const current = useStateFromStores([MediaEngineStore], () => mode);
 
     return (
         <UserAreaButton
-            tooltipText={hideTooltips ? void 0 : active ? "Disable Fake Deafen" : "Enable Fake Deafen"}
-            icon={<Icon className={active ? void 0 : iconForeground} />}
+            tooltipText={hideTooltips ? void 0 : current ? `Stop Fake ${current === "mute" ? "Mute" : "Deafen"}` : "Fake Mute (right click: Fake Deafen)"}
+            icon={<Icon className={current ? void 0 : iconForeground} />}
             role="switch"
-            aria-label="Fake Deafen"
-            aria-checked={active}
-            redGlow={active}
+            aria-checked={current !== null}
+            redGlow={current !== null}
             plated={nameplate != null}
-            onClick={toggle}
+            onClick={() => current ? setMode(null) : toggle("mute")}
+            onContextMenu={() => toggle("deafen")}
         />
     );
 }
 
 export default definePlugin({
     name: "FakeDeafen",
-    description: "Appear muted and deafened to others while you can still hear and speak.",
+    description: "Look muted or deafened to others while you still hear and talk. Use the button next to your mic, Ctrl+Alt+M (mute) or Ctrl+Alt+D (deafen). Turns off when you leave voice.",
     tags: ["Voice"],
     authors: [{ name: "Mazen", id: 0n }],
     dependencies: ["UserAreaAPI"],
-    settings,
 
     userAreaButton: {
         icon: Icon,
-        render: FakeDeafenButton
+        render: FakeMuteDeafenButton
     },
 
     patches: [
@@ -113,16 +104,18 @@ export default definePlugin({
         }
     ],
 
-    isFakeMuted: () => enabled && settings.store.fakeMute,
-    isFakeDeafened: () => enabled && settings.store.fakeDeafen,
+    // Really deafened users are always shown as muted too
+    isFakeMuted: () => mode !== null,
+    isFakeDeafened: () => mode === "deafen",
 
     start() {
         document.addEventListener("keydown", onKeyDown);
+        SelectedChannelStore.addChangeListener(onVoiceChannelChange);
     },
 
     stop() {
         document.removeEventListener("keydown", onKeyDown);
-        enabled = false;
-        refresh();
+        SelectedChannelStore.removeChangeListener(onVoiceChannelChange);
+        setMode(null);
     }
 });

@@ -1,10 +1,16 @@
 # FakeDeafen for Equicord
 
-An [Equicord](https://github.com/Equicord/Equicord) plugin that makes you appear muted and deafened to others in voice while you can still hear and speak.
+An [Equicord](https://github.com/Equicord/Equicord) plugin that makes you look muted or deafened to others in voice while you still hear and talk.
 
-- **Button** next to your mic and deafen buttons. It turns red while fake deafen is on.
-- **Ctrl+Shift+Q** does the same while Discord is focused.
-- Choose whether others see you muted, deafened or both.
+| | Fake mute | Fake deafen |
+|---|---|---|
+| Button next to your mic | Left click | Right click |
+| Keyboard, while Discord is focused | Ctrl+Alt+M | Ctrl+Alt+D |
+
+- The button turns red while either one is on. Click it to stop, or press the same keys again.
+- Fake deafen also shows you as muted, like a real deafen.
+- You see the fake status on yourself too.
+- Join a voice channel first. It stays on when you move to another channel and turns off when you leave voice.
 
 > [!WARNING]
 > Your real mic state does not change. If you were unmuted, people still hear you while you look muted.
@@ -98,20 +104,9 @@ pnpm build
 2. Search for **FakeDeafen** and enable it.
 3. Restart when it asks.
 
-The headphones button is now next to your mic and deafen buttons.
+The microphone button with a small **?** is now next to your mic and deafen buttons.
 
 These steps follow Equicord's own guides: [Building from Source](https://docs.equicord.org/installing/#building-from-source) and [Installing Custom Plugins](https://docs.equicord.org/installing/custom-plugin/).
-
-## Settings
-
-| Setting | Default | What it does |
-|---|---|---|
-| Fake Mute | on | Appear muted while fake deafen is on |
-| Fake Deafen | on | Appear deafened while fake deafen is on |
-| Show Button | on | Show the button next to mic and deafen |
-| Enable Keybind | on | Toggle with Ctrl+Shift+Q |
-
-Fake deafen stays on between calls until you toggle it off or restart Discord.
 
 ## Update
 
@@ -135,15 +130,14 @@ Delete `src/userplugins/fakeDeafen`, run `pnpm build` and restart Discord. To re
 | Problem | Try |
 |---|---|
 | FakeDeafen is not in the plugin list | Make sure you [built from source](#which-equicord-do-i-install). Check that `src/userplugins/fakeDeafen/index.tsx` exists, run `pnpm build` again and restart Discord |
-| The button does nothing, or others do not see you deafened | Restart Discord after enabling the plugin. If it still fails, a Discord update may have broken it: [open an issue](https://github.com/Mqzn/Equicord-FakeDeafen/issues) |
+| The button does nothing, or others do not see you muted or deafened | Restart Discord after enabling the plugin. If it still fails, a Discord update may have broken it: [open an issue](https://github.com/Mqzn/Equicord-FakeDeafen/issues) |
 | `pnpm inject` says "Something went wrong" | [Equicord's FAQ](https://docs.equicord.org/faq/#something-went-wrong-please-check-the-logs-above) says Windows Defender is usually blocking its installer |
-| The button is missing | Check that **Show Button** is on in the plugin's settings |
+| The button is missing | Check that FakeDeafen is enabled, then restart Discord |
+| Nothing happens and it says "Join a voice channel first" | Join a voice channel, then turn it on |
 
 ## Good to know
 
 Client mods are against Discord's Terms of Service. Use this at your own risk.
-
-Based on the behaviour of [Vencord-FakeDeafen](https://github.com/hyyven/Vencord-FakeDeafen) by hyyven.
 
 ## License
 
